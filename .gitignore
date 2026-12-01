@@ -1,0 +1,7 @@
+historico_privado/
+DATOS_PRIVADOS_NO_SUBIR/
+*.xlsx
+*.csv
+.env
+.clasprc.json
+node_modules/
