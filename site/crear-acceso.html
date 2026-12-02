@@ -1,0 +1,19 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preparar acceso administrador</title><style>body{font:16px system-ui;background:#eef3f5;color:#142332;padding:24px;line-height:1.6}main{max-width:650px;margin:auto;background:white;padding:30px;border-radius:12px}label{display:grid;gap:6px;margin:16px 0}input,button,textarea{font:inherit;padding:12px;border:1px solid #aac1cc;border-radius:6px}button{background:#087c76;color:white;cursor:pointer}textarea{width:100%;box-sizing:border-box;font:13px monospace;min-height:160px}#error{color:#a32e2e}.note{background:#fff3d2;padding:14px}</style></head><body><main><h1>Preparar administrador</h1><p>Elige una contraseña propia del sistema (12 a 128 caracteres). Esta página calcula la credencial en tu navegador; no envía información a Internet.</p><form id="generate"><label>Contraseña del sistema<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label><label>Repetir contraseña<input name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label><button>Generar credencial</button></form><p id="error" role="alert"></p><section id="result" hidden><p>Copia este JSON en la propiedad <strong>ADMIN_CREDENTIAL</strong> de tu proyecto Apps Script y ejecuta <code>setup()</code>. Se eliminará de esa propiedad al terminar.</p><textarea id="output" readonly aria-label="Credencial privada de administrador"></textarea><p class="note">Trata este JSON como una contraseña. No lo subas a GitHub, ni lo compartas. Cierra esta pestaña después de usarlo.</p></section><script>// Browser-native Web Crypto. No external SDK or authentication provider.
+const ITERATIONS=600000;
+const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
+const bytes=s=>Uint8Array.from(s.match(/../g),x=>parseInt(x,16));
+async function deriveSecret(password,salt){
+  if(!globalThis.crypto?.subtle)throw new Error('Abre la página mediante HTTPS o localhost.');
+  if(typeof password!=='string'||password.length<1||password.length>128)throw new Error('Contraseña inválida.');
+  if(!/^[a-f0-9]{32}$/.test(salt))throw new Error('Parámetros de acceso inválidos.');
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password.normalize('NFC')),'PBKDF2',false,['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:bytes(salt),iterations:ITERATIONS,hash:'SHA-256'},key,256));
+}
+async function createCredential(password,confirmation){
+  if(typeof password!=='string'||password.length<12||password.length>128)throw new Error('Usa una contraseña propia del sistema de 12 a 128 caracteres.');
+  if(password!==confirmation)throw new Error('Las contraseñas no coinciden.');
+  const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+  return {salt,iterations:ITERATIONS,secret:await deriveSecret(password,salt)};
+}
+document.querySelector('#generate').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;document.querySelector('#error').textContent='';try{const credential=await createCredential(f.elements.password.value,f.elements.confirm.value);document.querySelector('#output').value=JSON.stringify(credential);document.querySelector('#result').hidden=false;f.reset();}catch(error){document.querySelector('#error').textContent=error.message;}finally{b.disabled=false;}};
+</script></main></body></html>

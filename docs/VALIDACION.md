@@ -1,30 +1,33 @@
-# Validación realizada — 1 de diciembre de 2026
+# Validación — 2 de diciembre de 2026
 
-## Resultado
+Versión 3.0: únicamente Sheets, Apps Script y GitHub Pages.
 
-25 pruebas automáticas aprobadas con Node, usando un simulador de los servicios Apps Script para las rutas y el motor real de cálculo. Sin dependencias npm de producción. Sintaxis de JavaScript, manifiesto, recursos y copia compartida del motor verificados.
+## Resultado local
+
+36 pruebas automáticas aprobadas con Node 24.22.3, usando el motor real de cálculo y dobles de los servicios Apps Script. Cero fallos; las 36 se ejecutaron incluyendo el histórico privado. El repositorio público omite dos pruebas del histórico porque no debe contener esos datos.
+
+Se verificaron la sintaxis del frontend y los archivos Apps Script, el manifiesto de permisos, los recursos locales, la ausencia de proveedores externos y la igualdad del motor de cálculo usado por frontend y backend. No hay dependencias npm de producción. El manifiesto pide únicamente acceso a hojas de cálculo.
 
 Cobertura:
 
-- 774 movimientos y dos aperturas del Excel; siete cierres mensuales conciliados al centavo.
-- Bancos y Efectivo como únicos grupos monetarios; fechas, redondeos y límites de importes.
-- General igual a la suma de cuatro sucursales, incluidas las que no tienen movimientos.
-- Bloqueo de consultas, registros y documentos para una sucursal ajena.
-- Operador, consulta, administrador y revocación de sesión ante cambios de acceso.
-- Traspasos internos y entre sucursales; conservación del saldo y utilidad.
-- Garantías recibidas, devueltas, aplicadas, anuladas y operaciones retroactivas.
-- Cierres y reaperturas, incluidos los dos extremos de un traspaso.
-- Identificadores idempotentes para registros e importaciones.
-- Clasificación histórica sin duplicar saldos.
-- Transporte web compatible con el sobre JSON del backend.
-- Documentos filtrados y compartidos con lector nominal, sin correo ni enlaces públicos.
-- Reutilización del documento cuando falla su asignación de permisos.
-- Nombres de sucursal tratados como texto en el resumen de Sheets.
+- 774 movimientos y dos aperturas; siete cierres mensuales conciliados al centavo.
+- General igual a las cuatro sucursales, incluidas las vacías; Bancos y Efectivo como únicos grupos.
+- Separación por sucursal en el servidor; permisos de operador, consulta y administrador.
+- Contraseñas derivadas con Web Crypto y comparación con PBKDF2 de Node; sal aleatoria y normalización Unicode.
+- Inicio de sesión sin contraseña plana en el transporte; verificador protegido con clave privada fuera de Sheets.
+- Rechazo uniforme de usuarios desconocidos, inactivos, sin contraseña y claves incorrectas; límites de intentos.
+- Cambio obligatorio, verificación de clave actual, restablecimiento y revocación de sesiones anteriores.
+- Rechazo de sesiones antiguas o expiradas, cierre de sesión y preservación de al menos un administrador operativo.
+- Instalación repetible, eliminación de credencial inicial, migración conservando datos y fallo cerrado si falta la clave privada.
+- Respuestas públicas sin verificadores ni secretos; retiro del endpoint de documentos.
+- Traspasos, garantías y operaciones retroactivas; cierres/reaperturas; registros e importación sin duplicación por reintento.
+- Clasificación sin modificar el dinero histórico; importes y períodos; resumen con fórmulas controladas y protección frente a fórmulas en textos.
+- Transporte POST con sobre JSON y errores de aplicación, compatible con el diseño de Content Service.
 
-## Comprobaciones pendientes en las cuentas del propietario
+## Límites de esta validación
 
-La cuenta Google, el proyecto Firebase, la implementación /exec y el repositorio GitHub no se han configurado desde esta sesión. Por ello no se han ejecutado autenticación real, persistencia en Google Sheets, redirecciones/CORS del despliegue, permisos reales de Drive ni publicación en Pages. Los dobles de servicios de las pruebas no equivalen a esos servicios reales.
+No se configuraron las cuentas Google/GitHub, un libro real, una URL /exec ni un repositorio remoto. No se ha comprobado la persistencia real en Google Sheets, la autorización de los permisos Google, las redirecciones/CORS de una implementación real ni la publicación en Pages. Los dobles de prueba no sustituyen esos servicios.
 
-No se pudo completar una prueba visual en navegador: el navegador remoto no tenía acceso al servidor local de pruebas. Se verificaron la sintaxis y los recursos estáticos, pero no se afirma que haya pasado una prueba visual o de dispositivos móviles.
+La prueba visual automatizada no pudo completarse: el navegador de pruebas no estaba instalado y el navegador local no pudo iniciarse en el entorno de ejecución. No se afirma validación visual, móvil ni de formularios completos en un navegador real. El README incluye la prueba de aceptación para realizar tras configurar el despliegue.
 
-El README incluye una secuencia de aceptación para realizar al instalar. Los cierres de caja/bancos sí están conciliados con el archivo adjunto; el resultado operativo conserva pendientes explícitos cuando falta clasificación.
+Los saldos de Bancos/Efectivo del Excel están conciliados. El resultado operativo conserva 73 movimientos por clasificar y se marca provisional; no se inventaron clasificaciones ni saldos de garantías anteriores.

@@ -1,86 +1,90 @@
-# Power Rent a Car — Contabilidad 2.0
+# Power Rent a Car — Contabilidad 3.0
 
-Aplicación contable independiente para **Ambato, Riobamba, Latacunga y Quito**. GitHub Pages sirve la página; Apps Script valida las sesiones y permisos; Google Sheets guarda los movimientos; Google Docs genera reportes. Firebase Authentication se utiliza únicamente para iniciar sesión con Google.
+El sistema usa únicamente **Google Sheets + Google Apps Script + GitHub Pages**. Sheets conserva los datos; Apps Script valida usuarios, sesiones, permisos y operaciones; Pages muestra la interfaz. No requiere Firebase, Google Identity, Google Docs, servicios avanzados de Drive, bases externas, CDN ni una suscripción adicional de autenticación.
 
-El paquete contiene el código terminado y las pruebas locales. **No está desplegado en tus cuentas:** completa la configuración y la prueba real descritas aquí. El CRM Docker/BookCars adjunto permanece separado; este módulo no incorpora reservas ni sincronización automática con ese CRM.
+Sucursales: **Ambato, Riobamba, Latacunga y Quito**. Cuentas monetarias: **Bancos y Efectivo**. El administrador consulta cada sucursal y el consolidado. Operadores y usuarios de consulta reciben solo la información de su sucursal, mediante controles en el servidor.
+
+El código y las pruebas locales están preparados. **La instalación en tus cuentas Google y GitHub todavía debe realizarse.** El paquete no contiene una URL de Apps Script ni credenciales de producción. El CRM permanece separado: este módulo no incorpora reservas ni sincronización automática con él.
 
 ## 1. Qué subir y qué conservar privado
 
-En la entrega hay dos carpetas:
+- `PUBLICAR_EN_GITHUB`: copia **su contenido** a la raíz del repositorio de contabilidad. Incluye `site`, `apps-script`, `tests`, `tools` y `.github`.
+- `DATOS_PRIVADOS_NO_SUBIR`: contiene el histórico real y su conciliación. Consérvala privada en tu computador; no la subas a GitHub, tampoco mediante “Upload files”.
 
-- `PUBLICAR_EN_GITHUB`: copia **su contenido** en la raíz del repositorio de contabilidad. Incluye `site`, `apps-script`, `tests`, `tools` y `.github`.
-- `DATOS_PRIVADOS_NO_SUBIR`: contiene el histórico y su conciliación. Consérvala en tu computador. No la cargues a GitHub, ni siquiera mediante “Upload files”.
+Pages publica exclusivamente `site`, que contiene código y ejemplos ficticios. La única configuración pública es la URL `/exec` en `site/config.js`. Las contraseñas, el JSON del administrador, las propiedades del script y el libro maestro nunca se publican.
 
-El flujo de Pages publica únicamente `site`. No contiene movimientos, cuentas de usuarios ni credenciales. Las configuraciones públicas de Firebase y la URL `/exec` pueden estar en `site/config.js`.
+## 2. Preparar el acceso del administrador
 
-## 2. Preparar el inicio de sesión Google
+1. Abre `site/crear-acceso.html` en tu navegador. Es un archivo autónomo que genera una credencial **localmente**, sin enviar solicitudes. Si el navegador no habilita Web Crypto al abrir archivos, ejecuta `python3 -m http.server 8000 --directory site` desde `PUBLICAR_EN_GITHUB` y abre `http://localhost:8000/crear-acceso.html`.
+2. Elige una contraseña propia de Power Rent a Car, de 12 a 128 caracteres, y repítela. No uses tu contraseña de Google.
+3. Pulsa **Generar credencial** y conserva la pestaña abierta hasta copiar el JSON en Apps Script, según el siguiente apartado. Ese JSON es una credencial privada: no lo pegues en `config.js`, el repositorio ni una hoja compartida.
 
-1. Entra a https://console.firebase.google.com/ y crea o selecciona el proyecto de Power Rent a Car.
-2. Registra una aplicación web. Copia su configuración `apiKey`, `authDomain`, `projectId` y `appId`.
-3. En **Authentication → Sign-in method**, habilita **Google** y elige el correo de soporte. Esta aplicación usa únicamente ese proveedor.
-4. En **Authentication → Settings → Authorized domains**, añade el dominio de Pages: `TU_USUARIO.github.io`, sin `https://` ni la ruta del repositorio. Si utilizas dominio propio, añade ese dominio.
-5. Para pruebas locales de acceso real añade `localhost` explícitamente. No es necesario para la demo.
-6. No se necesitan Firestore, Realtime Database, Storage ni Analytics.
+El usuario se escribe como un correo, pero es un identificador del sistema: no se inicia sesión en Google, no se verifica ese correo ni se envían mensajes de recuperación. El administrador crea las cuentas y restablece sus contraseñas.
 
-La clave pública identifica el proyecto; no concede acceso al libro. Apps Script valida el token con Google y luego comprueba que el correo esté activo en `Usuarios`. Si restringes la API key, debe permitir las llamadas de Firebase Authentication desde la web y de Identity Toolkit desde Apps Script. Puedes utilizar una clave de servidor separada del mismo proyecto para `FIREBASE_API_KEY`.
+## 3. Crear Google Apps Script y el libro
 
-## 3. Crear el servicio Apps Script
-
-1. Entra a https://script.google.com/ con la cuenta que será propietaria de los datos y crea un **proyecto independiente**.
-2. Copia los archivos `apps-script/Code.gs`, `Ledger.gs` y `Documents.gs` en archivos del mismo nombre dentro del proyecto.
-3. En **Configuración del proyecto**, activa “Mostrar archivo de manifiesto appsscript.json” y reemplaza su contenido por el incluido.
-4. Comprueba que **Servicios** muestre **Drive API v3**. Si trabajas con un proyecto de Google Cloud estándar, habilita también Google Drive API en ese proyecto.
-5. En **Propiedades del script**, crea:
+1. Entra a https://script.google.com/ y crea un proyecto independiente.
+2. En **Configuración del proyecto**, activa **Mostrar el archivo de manifiesto appsscript.json**.
+3. Copia cada archivo de `apps-script` al proyecto: **Code.gs, Ledger.gs, Auth.gs, Reports.gs y appsscript.json**. Reemplaza el contenido predeterminado de Code.gs, sin dejar funciones duplicadas. El manifiesto solo solicita acceso a hojas de cálculo; no agregues servicios avanzados.
+4. En **Propiedades del script**, agrega:
 
 | Propiedad | Valor |
 |---|---|
-| `ADMIN_EMAIL` | Correo Google del administrador inicial |
-| `FIREBASE_API_KEY` | API key del mismo proyecto Firebase |
-| `SHEETS_ID` | Opcional: ID de un libro nuevo y privado; déjalo sin definir para crear uno |
+| `ADMIN_EMAIL` | Identificador del administrador, por ejemplo tu correo, en minúsculas |
+| `ADMIN_CREDENTIAL` | JSON completo generado en el paso anterior |
+| `SHEETS_ID` | Opcional: ID de un libro vacío y privado; omítelo para crear uno nuevo |
 
-6. Selecciona la función `setup` y ejecútala. Autoriza los permisos solicitados por tu proyecto. No uses como destino el Excel convertido: el sistema crea su propio esquema y mantiene el original como fuente.
-7. En el registro aparecerá el enlace del libro. Se crearán cuatro sucursales y el usuario administrador. Ejecutar `setup` de nuevo conserva los datos.
+5. Ejecuta **setup** desde el editor y autoriza los permisos de hojas de cálculo. El proceso crea el libro si hace falta, las cuatro sucursales y el administrador. No uses como destino el Excel convertido: la aplicación utiliza su propio esquema.
+6. Copia el enlace del libro mostrado en el registro. `ADMIN_CREDENTIAL` se elimina automáticamente después de guardar su verificador. Cierra la pestaña del generador.
+7. `setup` crea `AUTH_PEPPER` en las propiedades del script. **Conserva esta propiedad y el mismo proyecto:** se necesita para verificar las contraseñas. No la copies al repositorio ni al libro. Una copia del libro por sí sola no incluye esa propiedad.
 8. **Implementar → Nueva implementación → Aplicación web**: ejecutar como **Yo / propietario**, acceso **Cualquier persona**. Copia la URL que termina en `/exec`, no `/dev`.
-9. El endpoint es accesible públicamente para recibir solicitudes, pero toda lectura de datos requiere una sesión autorizada. Mantén el libro maestro privado: los usuarios de sucursal acceden desde la web, no compartiendo el libro entero.
+9. Conserva el libro y el proyecto privados. Los empleados entran por Pages; no les compartas el libro maestro, porque contiene todas las sucursales. El endpoint público solo devuelve información contable con una sesión válida y permisos suficientes.
 
-Si las políticas de tu Google Workspace no permiten una aplicación web con acceso “Cualquier persona”, esta implementación necesita habilitación del administrador de Workspace o un backend distinto. No se ha configurado una excepción automática.
+Si tu organización deshabilita el acceso “Cualquier persona” a Apps Script, el administrador de Google Workspace debe permitirlo para usar esta estructura. No cambies la implementación a “ejecutar como usuario que accede”: el sistema administra su propio acceso.
 
-## 4. Configurar y publicar GitHub Pages
+## 4. Publicar en GitHub Pages
 
-En `site/config.js` completa:
+En `site/config.js` coloca únicamente:
 
 ```javascript
 window.POWER_CONFIG = {
-  appsScriptUrl: 'https://script.google.com/macros/s/TU_IMPLEMENTACION/exec',
-  firebase: {
-    apiKey: 'TU_API_KEY_PUBLICA',
-    authDomain: 'TU_PROYECTO.firebaseapp.com',
-    projectId: 'TU_PROYECTO',
-    appId: 'TU_APP_ID'
-  }
+  appsScriptUrl: 'https://script.google.com/macros/s/TU_IMPLEMENTACION/exec'
 };
 ```
 
-1. Sube el contenido de `PUBLICAR_EN_GITHUB` a la rama `main` del repositorio. Incluye `.github/workflows/pages.yml`.
-2. Abre **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Ejecuta el flujo **Publicar contabilidad** desde Actions o realiza un commit en `main`.
-4. El flujo ejecuta pruebas, verifica los archivos y publica exclusivamente `site`.
-5. Abre la URL de Pages e inicia sesión con el correo de `ADMIN_EMAIL`.
-6. Si modificas Apps Script después, usa **Administrar implementaciones → Editar → Nueva versión → Implementar**. Guardar código sin actualizar la implementación no cambia la versión pública.
+1. Sube el contenido de `PUBLICAR_EN_GITHUB` a la rama `main`. Incluye `.github/workflows/pages.yml`.
+2. En **Settings → Pages → Build and deployment → Source**, selecciona **GitHub Actions**.
+3. Ejecuta el flujo **Publicar contabilidad** o realiza un commit en `main`. Ejecuta pruebas y publica solo `site`.
+4. Abre la dirección HTTPS de Pages. Entra con `ADMIN_EMAIL` y la contraseña que elegiste, sin credenciales de Google.
+5. Cada vez que cambies el backend, selecciona **Administrar implementaciones → Editar → Nueva versión → Implementar**. Guardar en el editor no actualiza el código publicado.
 
-Alternativa sin Actions: publica exclusivamente el contenido de `site` desde la raíz de una rama dedicada y selecciona esa rama en Settings → Pages. No publiques la carpeta privada.
+Alternativa sin Actions: publica solo el contenido de `site` desde la raíz de una rama dedicada y selecciona esa rama en Pages. El frontend funciona bajo la subcarpeta del repositorio mediante rutas relativas.
 
-## 5. Usuarios y permisos
+## 5. Usuarios y contraseñas
 
 | Perfil | Puede ver | Puede registrar | Administración |
 |---|---|---|---|
-| Administrador | Cuatro sucursales y consolidado | Todas las sucursales | Usuarios, sucursales, cierres, importación, anulaciones y ajustes |
+| Administrador | Las cuatro sucursales y el general | Todas las sucursales | Usuarios, sucursales, cierres, importación, anulaciones y ajustes |
 | Operador | Solo su sucursal | Su sucursal | No |
 | Consulta | Solo su sucursal | No | No |
 
-Crea a cada persona desde **Usuarios y sucursales**, utilizando su correo Google y asignando una sucursal. No existen contraseñas iniciales compartidas. Cambiar su estado, rol o sucursal invalida su sesión anterior. Las sesiones duran una hora y se mantienen en memoria del navegador; recargar la página requiere iniciar sesión otra vez.
+En **Usuarios y sucursales → Crear usuario**, indica nombre, correo identificador, rol, sucursal y contraseña temporal. Entrega personalmente el acceso. En su primer ingreso, el usuario debe cambiar la contraseña antes de consultar movimientos. No hay cuentas ni claves predeterminadas.
 
-El servidor rechaza consultar o registrar otra sucursal aunque se modifique manualmente el selector o la solicitud. No envía el listado de las otras sucursales al operador ni al usuario de consulta.
+Para restablecer un acceso, edita al usuario y asigna una nueva contraseña temporal. Si dejas ambos campos vacíos, se conserva su contraseña. Para cambiar la propia, usa **Contraseña** en la barra superior y escribe la actual. Los cambios de contraseña, rol, sucursal o estado invalidan las sesiones anteriores. No se permite desactivar o degradar al último administrador activo que tenga contraseña.
+
+Las sesiones duran una hora y se mantienen solo en memoria del navegador. Recargar o cerrar la pestaña requiere iniciar sesión de nuevo. Se limitan los intentos de ingreso. El servidor rechaza consultar o registrar otra sucursal aunque se modifique manualmente la solicitud; no entrega la lista de las otras sucursales a operadores o usuarios de consulta.
+
+Si el administrador olvida su contraseña, el propietario del proyecto puede generar otro `ADMIN_CREDENTIAL`, conservar el mismo `ADMIN_EMAIL`, ejecutar `setup` y eliminar la copia del JSON. Esto restablece ese acceso y revoca sus sesiones, sin borrar la contabilidad. No existe recuperación pública sin verificar al propietario.
+
+### Migrar desde la entrega anterior
+
+1. Haz una copia privada del libro y conserva de forma privada las propiedades del script.
+2. Reemplaza los archivos del backend con los de esta versión, agrega `Auth.gs` y `Reports.gs`, elimina el antiguo `Documents.gs` del proyecto y reemplaza el manifiesto. Retira cualquier servicio avanzado que hubiera quedado agregado.
+3. Conserva `SHEETS_ID` y `ADMIN_EMAIL`. Genera un `ADMIN_CREDENTIAL` nuevo y ejecuta `setup`. Los movimientos, cierres y asignaciones se conservan. Si `AUTH_PEPPER` ya existe, consérvala.
+4. Sustituye el frontend completo y deja únicamente `appsScriptUrl` en `config.js`. Puedes eliminar la antigua propiedad `FIREBASE_API_KEY`; esta versión no la utiliza.
+5. Publica una nueva versión de la implementación activa y archiva implementaciones antiguas que sigan expuestas. Actualiza Pages y recarga la página.
+6. Entra como administrador. Los usuarios heredados sin contraseña aparecen como **Sin contraseña**: asigna una temporal a cada uno. Las sesiones del sistema anterior no son aceptadas.
+7. Una pestaña antigua `Documentos`, si existiera, queda sin uso y no se elimina automáticamente. No hace falta volver a importar el histórico.
 
 ## 6. Importar el Excel de Latacunga
 
@@ -121,28 +125,28 @@ El histórico incluye devoluciones de garantías anteriores a enero y de contrat
 
 **Cerrar/reabrir mes:** solo administrador, con motivo obligatorio. Un cierre impide registros en ese mes y bloquea traspasos si cualquiera de las dos sucursales está cerrada. Para clasificar un movimiento cerrado hay que reabrir su mes original.
 
-## 8. Google Sheets, documentos y exportaciones
+## 8. Google Sheets y exportaciones
 
-- Los movimientos se guardan de forma inmediata en `Eventos`, con identificador, autor y fecha. Las columnas visibles muestran importes en USD; la columna JSON conserva los detalles de cada operación. No la edites manualmente ni uses hojas ocultas como control de acceso.
-- **Reportes → Actualizar resumen en Sheets**, solo administrador, genera una vista con fórmulas de saldo y suma general. Es una copia de consulta a ese corte; se actualiza con el botón. La web siempre consulta los registros actuales.
-- **Crear Google Doc** genera el informe del período y alcance autorizado. Se mantiene privado y concede lectura únicamente al solicitante; no crea un enlace público ni envía correos. El propietario del script conserva acceso a sus documentos.
-- Los documentos son copias del reporte, con permisos de Drive independientes. Si una persona cambia de sucursal o sale de la empresa, revisa también sus accesos a documentos ya exportados. Una copia descargada no puede revocarse desde el sistema.
-- CSV e imprimir/PDF utilizan exclusivamente las filas autorizadas. El CSV conserva las referencias al Excel y protege las celdas de texto frente a interpretación como fórmulas.
+- Los movimientos se guardan en `Eventos`, con identificador, autor y fecha. Las columnas visibles muestran importes USD; la columna JSON contiene el registro completo. No edites esa columna manualmente. Ocultar una columna no constituye un permiso de acceso.
+- **Reportes → Actualizar resumen en Sheets**, solo para el administrador, genera el saldo de cada cuenta y la suma general con fórmulas. Se actualiza al pulsar el botón; la web consulta siempre los registros actuales.
+- **Exportar CSV** e **Imprimir / PDF** utilizan los datos autorizados y el período seleccionado. Para un PDF completo del resumen, abre Reportes antes de imprimir. El CSV exporta el detalle completo del período, incluidas las filas fuera de la página visible.
+- El PDF se obtiene con **Guardar como PDF** del navegador. No se crean documentos en Google Docs ni permisos de Drive. Las sucursales consultan sus reportes en la web; el enlace del libro maestro está disponible solo para el administrador.
 
-## 9. Prueba real después de instalar
+## 9. Prueba de aceptación tras instalar
 
-1. En un libro de prueba vacío, registra un ingreso de $100 en Bancos de Ambato y un gasto de $20 en Efectivo de Ambato: el neto combinado debe aumentar $80 y el resultado $80.
-2. Registra $50 de ingreso en Bancos de Quito: el general aumenta $130 respecto del punto inicial.
+Utiliza primero un libro de prueba vacío, separado del histórico real:
+
+1. Entra como administrador. Crea un operador de Latacunga y un usuario de consulta de Quito, cada uno con su contraseña temporal. Comprueba el cambio obligatorio antes de acceder.
+2. Registra $100 de ingreso en Bancos y $20 de gasto en Efectivo de Ambato: el neto y el resultado aumentan $80. Registra $50 de ingreso en Bancos de Quito: el general aumenta $130 respecto del inicio.
 3. Traspasa $10 de Bancos de Ambato a Efectivo de Riobamba: general y resultado no cambian.
-4. Ingresa como operador de Latacunga: debe ver solo Latacunga y no el consolidado, los usuarios ni las otras sucursales.
-5. Prueba un usuario de consulta: no debe poder registrar.
-6. Recibe una garantía de $500, aplica $50 y devuelve $450 en la misma sucursal/referencia: saldo de garantía cero y resultado $50; no aparece un segundo cobro de $50.
-7. Repite un envío ante un error de conexión sin cambiar el formulario: no debe duplicarse.
-8. Crea un Google Doc desde la sucursal y verifica su contenido y permisos. Verifica también un reporte general como administrador.
-9. Cierra un mes y comprueba que se rechacen operaciones nuevas hasta reabrirlo.
-10. Usa un libro distinto para producción, ejecuta `setup` e importa el histórico. No mezcles datos ficticios de instalación con el histórico real.
+4. Entra como operador de Latacunga: debe ver solo esa sucursal. El usuario de consulta solo puede leer Quito. Ninguno debe recibir datos, usuarios o reportes generales.
+5. Recibe una garantía de $500, aplica $50 y devuelve $450 con la misma referencia: obligación final cero, resultado $50, sin duplicar el cobro.
+6. Cierra un mes y verifica el rechazo de nuevos registros; reabre con motivo. Reintenta una operación ante una conexión incierta sin cambiar sus valores y confirma que no se duplique.
+7. Actualiza el resumen Sheets como administrador y compara los totales. Exporta CSV y PDF desde una sucursal y revisa su alcance.
+8. Restablece la contraseña de un operador: su sesión anterior debe quedar revocada; la nueva exige cambio. Desactívalo y comprueba que no pueda entrar.
+9. Tras verificarlo, usa un libro separado para producción e importa el histórico. No mezcles operaciones ficticias con registros reales.
 
-## 10. Pruebas técnicas y alcance
+## 10. Pruebas locales y funcionamiento del acceso
 
 Con Node 22 o superior, desde el repositorio:
 
@@ -151,32 +155,28 @@ npm test
 npm run verify
 ```
 
-No requieren instalar dependencias npm. Las pruebas con el histórico privado se ejecutaron en la preparación de esta entrega. En el repositorio público esas dos pruebas se omiten por no contener datos privados. Para repetirlas localmente, copia el JSON a `historico_privado/` dentro del proyecto (carpeta ignorada por Git), ejecuta los comandos y no subas ese archivo.
+No se requiere instalar dependencias npm. Se ejecutaron **36 pruebas aprobadas**, incluyendo el histórico real. Las dos pruebas que necesitan datos privados se omiten en GitHub. Para repetirlas localmente, copia el JSON a `historico_privado/LAT_2026_importacion.json` (carpeta ignorada por Git). No publiques ese archivo.
 
-Para abrir la demo local: `python -m http.server 8000 --directory site` y visita `http://localhost:8000`. La demo utiliza datos ficticios en memoria y se elimina al salir; no sustituye la prueba de Google.
+La demostración se abre con `python3 -m http.server 8000 --directory site` y `http://localhost:8000`. En Windows puedes usar `python` en lugar de `python3`. Solo utiliza datos ficticios en memoria y no se conecta al libro.
 
-Ver `docs/VALIDACION.md` para resultados y límites. Esta aplicación lleva caja/bancos y control operativo; no implementa facturación electrónica, declaraciones fiscales, depreciación, conciliación automática con bancos ni una sincronización con el CRM. El Excel original no define esos procesos.
+El navegador deriva una clave mediante Web Crypto PBKDF2-HMAC-SHA256, 600.000 iteraciones y una sal aleatoria por contraseña. Apps Script conserva en Sheets un verificador HMAC con una clave privada (`AUTH_PEPPER`) alojada en sus propiedades. No guarda contraseñas en texto plano ni la clave derivada enviada al acceder. Esa clave derivada equivale a una credencial: solo se transmite por HTTPS, nunca en una URL. Las sesiones se validan y revocan en el servidor; ninguna clave privada va al frontend. El código utiliza APIs nativas del navegador y de Apps Script, sin un proveedor de autenticación externo.
+
+`docs/VALIDACION.md` documenta las pruebas y sus límites. La prueba real de Google/Pages está pendiente de la instalación en las cuentas del propietario. Esto es control de caja, bancos y resultado operativo; no implementa facturación electrónica, declaraciones fiscales, depreciación, conciliación bancaria automática ni integración con el CRM.
 
 ## 11. Solución de problemas
 
-| Mensaje | Revisión |
+| Situación | Revisión |
 |---|---|
-| Conexión Google pendiente | Completa `site/config.js` y vuelve a publicar Pages |
-| auth/unauthorized-domain | Añade el dominio exacto de Pages en Firebase Authentication |
-| Cuenta no autorizada | El correo debe estar activo en Usuarios y coincidir con el usado para entrar |
-| La sesión Google no es válida | Frontend y `FIREBASE_API_KEY` deben pertenecer al mismo proyecto Firebase |
-| Respuesta no válida / HTML | Usa `/exec`, acceso “Cualquier persona”, ejecución como propietario y una versión implementada actual |
-| No se puede crear/abrir el Doc | Revisa Drive API v3, permisos del proyecto y restricciones de Workspace |
-| El mes está cerrado | Administrador: reabrir con motivo antes de corregir |
-| Importación requiere sucursal vacía | No agregues aperturas manuales antes del histórico; usa un libro nuevo si estabas probando |
-| Garantía insuficiente | Verifica referencia, fecha, saldo anterior y devoluciones/aplicaciones posteriores |
+| Completa la URL de Apps Script | Introduce la URL `/exec` en `site/config.js` y publica de nuevo |
+| Usuario o contraseña incorrectos | Confirma el correo identificador, su estado activo y la contraseña propia del sistema; restablécela si procede |
+| Debes cambiar la contraseña inicial | Completa el formulario de cambio antes de abrir reportes |
+| Demasiadas solicitudes | Los intentos de acceso por usuario se limitan durante 15 minutos; espera antes de reintentar |
+| La sesión expiró / acceso revocado | Inicia sesión otra vez; verifica cambios de rol, sucursal, estado o contraseña |
+| Falta AUTH_PEPPER | Restaura la propiedad privada del mismo proyecto; no la reemplaces arbitrariamente si ya existen contraseñas |
+| Respuesta HTML / no válida | Revisa `/exec`, acceso “Cualquier persona”, ejecución como propietario y versión implementada |
+| Error al generar credencial | Abre el generador en HTTPS o mediante localhost con un navegador actualizado |
+| El mes está cerrado | El administrador debe reabrirlo con motivo antes de corregir |
+| La importación requiere sucursal vacía | Importa antes de agregar aperturas; si estabas probando, usa un libro nuevo |
+| Garantía insuficiente | Revisa referencia, fecha, saldo anterior y operaciones posteriores |
 
-## Referencias técnicas
-
-- https://developers.google.com/apps-script/guides/web
-- https://developers.google.com/apps-script/guides/content
-- https://firebase.google.com/docs/auth/web/google-signin
-- https://firebase.google.com/docs/reference/rest/auth
-- https://firebase.google.com/docs/web/alt-setup
-- https://developers.google.com/workspace/drive/api/reference/rest/v3/permissions/create
-- https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages
+Referencias de implementación: [Apps Script Web Apps](https://developers.google.com/apps-script/guides/web), [Content Service](https://developers.google.com/apps-script/guides/content), [Properties Service](https://developers.google.com/apps-script/guides/properties), [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) y [GitHub Pages Actions](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
