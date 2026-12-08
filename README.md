@@ -1,3 +1,9 @@
+# Actualización 5.0 — leer primero
+
+Ver [guía V5 de actualización y operación](docs/ACTUALIZACION_V5.md). Añade `Operations.gs` y sustituye `Code.gs`, ejecuta `setup` en el proyecto existente. Para instalación nueva copia los seis archivos de Apps Script, incluido el manifiesto. La [guía V4](docs/ACTUALIZACION_V4.md) describe reservas, contratos, flota y garantías; las instrucciones siguientes pertenecen a la instalación base 3.0.
+
+---
+
 # Power Rent a Car — Contabilidad 3.0
 
 El sistema usa únicamente **Google Sheets + Google Apps Script + GitHub Pages**. Sheets conserva los datos; Apps Script valida usuarios, sesiones, permisos y operaciones; Pages muestra la interfaz. No requiere Firebase, Google Identity, Google Docs, servicios avanzados de Drive, bases externas, CDN ni una suscripción adicional de autenticación.

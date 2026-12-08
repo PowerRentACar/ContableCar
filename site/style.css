@@ -3,3 +3,6 @@
 @media print{.sidebar,.top,.filters,.actions,.footer,button,.demo{display:none!important}.layout{display:block}.content{padding:0;max-width:none}.panel,.card{break-inside:avoid;box-shadow:none}body{background:white;font-size:11px}.table-wrap{overflow:visible}table{font-size:10px}th,td{padding:6px}.cards{grid-template-columns:repeat(4,1fr)}.card.feature{color:black;background:white;border:1px solid #ccc}.card.feature small{color:#333}}
 
 .login-card form{display:grid;gap:14px}.login-card label{text-align:left}.credential-output{width:100%;min-height:150px;word-break:break-all;font-family:monospace}
+
+[hidden]{display:none!important}.form-grid label button.small{align-self:flex-start;margin-top:4px}.modal-body .table-wrap{max-width:100%;overflow:auto}
+@media(min-width:901px){.sidebar{gap:18px;overflow-y:auto}.sidebar nav{min-height:0;overflow-y:auto;flex:1}.sidebar .user{flex-shrink:0}.sidebar nav button{padding-block:9px}}
