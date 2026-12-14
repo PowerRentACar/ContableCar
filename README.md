@@ -1,6 +1,6 @@
-# Actualización 5.0 — leer primero
+# Power Rent a Car — Contabilidad V6.0
 
-Ver [guía V5 de actualización y operación](docs/ACTUALIZACION_V5.md). Añade `Operations.gs` y sustituye `Code.gs`, ejecuta `setup` en el proyecto existente. Para instalación nueva copia los seis archivos de Apps Script, incluido el manifiesto. La [guía V4](docs/ACTUALIZACION_V4.md) describe reservas, contratos, flota y garantías; las instrucciones siguientes pertenecen a la instalación base 3.0.
+**Primero lee [ACTUALIZACION_V6.md](docs/ACTUALIZACION_V6.md)**. Incluye migración desde V5, libro diario, filtros, comprobante opcional, importación de flota y optimización. La V6 elimina las demostraciones. Reemplaza Code.gs, Ledger.gs y Operations.gs, conserva las propiedades privadas y la URL `/exec`, y actualiza GitHub Pages. Para instalación nueva copia los seis archivos Apps Script. Los manuales [V5](docs/ACTUALIZACION_V5.md) y [V4](docs/ACTUALIZACION_V4.md) describen los módulos previos; los pasos siguientes son documentación base V3 adaptada.
 
 ---
 
@@ -10,14 +10,14 @@ El sistema usa únicamente **Google Sheets + Google Apps Script + GitHub Pages**
 
 Sucursales: **Ambato, Riobamba, Latacunga y Quito**. Cuentas monetarias: **Bancos y Efectivo**. El administrador consulta cada sucursal y el consolidado. Operadores y usuarios de consulta reciben solo la información de su sucursal, mediante controles en el servidor.
 
-El código y las pruebas locales están preparados. **La instalación en tus cuentas Google y GitHub todavía debe realizarse.** El paquete no contiene una URL de Apps Script ni credenciales de producción. El CRM permanece separado: este módulo no incorpora reservas ni sincronización automática con él.
+El código y las pruebas locales están preparados. **La instalación en tus cuentas Google y GitHub todavía debe realizarse.** El paquete no contiene una URL de Apps Script ni credenciales de producción. El CRM permanece separado: V4–V6 incorporan expedientes de reserva y contrato, pero no sincronización automática con el CRM.
 
 ## 1. Qué subir y qué conservar privado
 
 - `PUBLICAR_EN_GITHUB`: copia **su contenido** a la raíz del repositorio de contabilidad. Incluye `site`, `apps-script`, `tests`, `tools` y `.github`.
 - `DATOS_PRIVADOS_NO_SUBIR`: contiene el histórico real y su conciliación. Consérvala privada en tu computador; no la subas a GitHub, tampoco mediante “Upload files”.
 
-Pages publica exclusivamente `site`, que contiene código y ejemplos ficticios. La única configuración pública es la URL `/exec` en `site/config.js`. Las contraseñas, el JSON del administrador, las propiedades del script y el libro maestro nunca se publican.
+Pages publica exclusivamente `site`, que contiene código y recursos públicos sin datos privados. La única configuración pública es la URL `/exec` en `site/config.js`. Las contraseñas, el JSON del administrador, las propiedades del script y el libro maestro nunca se publican.
 
 ## 2. Preparar el acceso del administrador
 
@@ -161,13 +161,13 @@ npm test
 npm run verify
 ```
 
-No se requiere instalar dependencias npm. Se ejecutaron **36 pruebas aprobadas**, incluyendo el histórico real. Las dos pruebas que necesitan datos privados se omiten en GitHub. Para repetirlas localmente, copia el JSON a `historico_privado/LAT_2026_importacion.json` (carpeta ignorada por Git). No publiques ese archivo.
+No se requiere instalar dependencias npm. Se ejecutaron **59 pruebas aprobadas**, incluyendo el histórico real. Las dos pruebas que necesitan datos privados se omiten en GitHub. Para repetirlas localmente, copia el JSON a `historico_privado/LAT_2026_importacion.json` (carpeta ignorada por Git). No publiques ese archivo.
 
-La demostración se abre con `python3 -m http.server 8000 --directory site` y `http://localhost:8000`. En Windows puedes usar `python` en lugar de `python3`. Solo utiliza datos ficticios en memoria y no se conecta al libro.
+Para abrir la interfaz localmente ejecuta `python3 -m http.server 8000 --directory site` y abre `http://localhost:8000`. En Windows puedes usar `python` en lugar de `python3`. El acceso requiere una URL `/exec` configurada en config.js. No existe modo demo. Para ensayar registros, usa un libro y una implementación de prueba separados.
 
 El navegador deriva una clave mediante Web Crypto PBKDF2-HMAC-SHA256, 600.000 iteraciones y una sal aleatoria por contraseña. Apps Script conserva en Sheets un verificador HMAC con una clave privada (`AUTH_PEPPER`) alojada en sus propiedades. No guarda contraseñas en texto plano ni la clave derivada enviada al acceder. Esa clave derivada equivale a una credencial: solo se transmite por HTTPS, nunca en una URL. Las sesiones se validan y revocan en el servidor; ninguna clave privada va al frontend. El código utiliza APIs nativas del navegador y de Apps Script, sin un proveedor de autenticación externo.
 
-`docs/VALIDACION.md` documenta las pruebas y sus límites. La prueba real de Google/Pages está pendiente de la instalación en las cuentas del propietario. Esto es control de caja, bancos y resultado operativo; no implementa facturación electrónica, declaraciones fiscales, depreciación, conciliación bancaria automática ni integración con el CRM.
+`docs/VALIDACION.md` documenta las pruebas y sus límites. La prueba real de Google/Pages está pendiente de la instalación en las cuentas del propietario. Esto es control de caja, bancos y resultado operativo; no emite facturas electrónicas ni declaraciones fiscales; la depreciación es gerencial, la conciliación se registra manualmente y el intercambio con el CRM es mediante archivo, sin sincronización automática.
 
 ## 11. Solución de problemas
 

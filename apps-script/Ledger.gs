@@ -23,10 +23,10 @@ var Ledger = (() => {
   function effective(events){const result=new Map();for(const e of events){if(e.kind==='edit'){const old=result.get(e.target);if(old)result.set(e.target,{...old,...e.replacement,edited:true});}else if(e.kind==='classification'){const old=result.get(e.target);if(old)result.set(e.target,{...old,legs:old.legs.map(l=>({...l,flow:e.flow,category:e.category,reference:e.reference,reviewed:true}))});}else result.set(e.id,e);}return [...result.values()];}
   function guaranteeBalance(events,branch,reference,asOf){return effective(events).filter(e=>!asOf||e.date<=asOf).reduce((s,e)=>s+e.legs.filter(l=>l.branch===branch&&l.reference===reference).reduce((n,l)=>n+(l.guarantee||0),0),0);}
   function validateGuarantees(events,candidate){
-    for(const l of candidate.legs.filter(l=>(l.guarantee||0)<0)){
-      const dates=[...new Set([...events,candidate].filter(e=>e.date>=candidate.date).map(e=>e.date))];
-      for(const day of dates)assert(guaranteeBalance([...events,candidate],l.branch,l.reference,day)>=0,'La operación dejaría una garantía negativa. Revisa devoluciones o aplicaciones posteriores.');
-    }
+    const negatives=candidate.legs.filter(l=>(l.guarantee||0)<0);if(!negatives.length)return;
+    const effectiveEvents=effective([...events,candidate]);const days=[...new Set([candidate.date,...events.filter(e=>e.date>=candidate.date).map(e=>e.date),...effectiveEvents.filter(e=>e.date>=candidate.date).map(e=>e.date)])].sort();
+    for(const l of negatives){const amounts=new Map();let balance=0;for(const e of effectiveEvents)for(const leg of e.legs)if(leg.branch===l.branch&&leg.reference===l.reference){const n=leg.guarantee||0;if(e.date<candidate.date)balance+=n;else amounts.set(e.date,(amounts.get(e.date)||0)+n);}for(const day of days){balance+=amounts.get(day)||0;assert(balance>=0,'La operación dejaría una garantía negativa. Revisa devoluciones o aplicaciones posteriores.');}}
+
   }
   function build(u,d,events,branches,id,now){
     write(u);const branch=scope(u,d.branch,branches);assert(branch,'Selecciona una sucursal.');date(d.date);
