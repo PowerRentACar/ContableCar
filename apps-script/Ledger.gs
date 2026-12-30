@@ -1,13 +1,18 @@
 /* Shared calculation engine. Integer cents, no Google services. */
 var Ledger = (() => {
   const ACCOUNTS = ['Bancos','Efectivo'];
+  const BANKS={bank1:'Cuenta 1 — Caja Chica',bank2:'Cuenta 2 — Cuenta Empresarial',legacy:'Bancos sin asignar (histórico)'};
+  function accountLabel(l){if(!(l.in||l.out))return 'Sin flujo monetario';return l.account==='Bancos'?BANKS[l.bankAccount]||BANKS.legacy:l.account;}
+  function operating(l){const net=l.in-l.out,a=l.adjustment||0;return l.flow==='income'?net+a:['fixed','variable'].includes(l.flow)?net-a:0;}
+  function ownerShare(l){if(!l.ownerKey||!l.owner||!Number.isInteger(l.powerBps)||l.powerBps>=10000)return 0;const n=operating(l);return Math.sign(n)*Math.round(Math.abs(n)*(10000-l.powerBps)/10000);}
+
   const CATEGORIES = {
     'RENTA':'income','DOM. REC.':'income','RECARGOS':'income','RASTREO':'income','OTROS INGRESOS':'income','INTERESES GANADOS':'income',
     'ARRIENDO':'fixed','SUELDOS':'fixed','IESS':'fixed','SERVICIOS BASICOS':'fixed','POLIZA':'fixed','PUBLICIDAD':'fixed',
     'GASOLINA':'variable','LAVADO':'variable','MANTENIMIENTO':'variable','UTILES DE OFICINA':'variable','VIATICOS':'variable','ALIMENTACION':'variable',
     'INSUMOS MECANICOS':'variable','PIEZAS AUTOS / REPARACIÓN':'variable','MATRICULAS':'variable','MULTAS':'variable','RECARGAS':'variable',
     'PRODUCTOS DE LIMPIEZA':'variable','ADMINISTRATIVOS':'variable','COMISIONES':'variable',
-    'PENALIDAD RESERVA':'income','RESERVA':'neutral','GARANTIA':'neutral','PRESTAMO':'neutral','PRESTAMOS':'neutral','DEPOSITO':'neutral','CAJA CHICA':'neutral','TRASPASO':'neutral',
+    'PENALIDAD RESERVA':'income','RESERVA':'neutral','GARANTIA':'neutral','PRESTAMO':'neutral','PRESTAMOS':'neutral','DEPOSITO':'neutral','CAJA CHICA':'neutral','TRASPASO':'neutral','PAGO A PROPIETARIO':'neutral',
     'POR CLASIFICAR':'pending','AUTOS':'pending','GASTOS ALEX':'pending','GASTOS CRIS':'pending'
   };
   function assert(ok,msg,status=400){if(!ok){const e=new Error(msg);e.status=status;throw e;}}
@@ -20,7 +25,7 @@ var Ledger = (() => {
   function write(u){assert(u&&['admin','operator'].includes(u.role),'Usuario de solo consulta.',403);}
   function scope(u,branch,branches){assert(u&&['admin','operator','viewer'].includes(u.role),'Usuario no autorizado.',403);if(u.role!=='admin'){assert(u.branch&&(!branch||branch===u.branch),'No tienes acceso a esa sucursal.',403);branch=u.branch;}assert(!branch||branches.some(b=>b.id===branch),'Sucursal no válida.');return branch||'';}
   function flow(category,dir){const f=CATEGORIES[category]||'pending';if(category==='LAVADO'||category==='GASOLINA')return dir==='in'?'income':'variable';if(f==='income'&&dir==='out')return 'pending';if(['fixed','variable'].includes(f)&&dir==='in')return 'pending';return f;}
-  function effective(events){const result=new Map();for(const e of events){if(e.kind==='edit'){const old=result.get(e.target);if(old)result.set(e.target,{...old,...e.replacement,edited:true});}else if(e.kind==='classification'){const old=result.get(e.target);if(old)result.set(e.target,{...old,legs:old.legs.map(l=>({...l,flow:e.flow,category:e.category,reference:e.reference,reviewed:true}))});}else result.set(e.id,e);}return [...result.values()];}
+  function effective(events){const result=new Map();for(const e of events){if(e.kind==='edit'){const old=result.get(e.target);if(old)result.set(e.target,{...old,...e.replacement,edited:true});}else if(e.kind==='classification'){const old=result.get(e.target);if(old)result.set(e.target,{...old,legs:old.legs.map(l=>({...l,flow:e.flow,category:e.category,concept:e.category,reference:e.reference,reviewed:true}))});}else result.set(e.id,e);}return [...result.values()];}
   function guaranteeBalance(events,branch,reference,asOf){return effective(events).filter(e=>!asOf||e.date<=asOf).reduce((s,e)=>s+e.legs.filter(l=>l.branch===branch&&l.reference===reference).reduce((n,l)=>n+(l.guarantee||0),0),0);}
   function validateGuarantees(events,candidate){
     const negatives=candidate.legs.filter(l=>(l.guarantee||0)<0);if(!negatives.length)return;
@@ -49,10 +54,10 @@ var Ledger = (() => {
     const amount=money(d.amount,d.kind==='opening');
     const leg={branch,account,in:0,out:0,flow:'neutral',category:'',reference,vehicle,guarantee:0,adjustment:0};
     if(d.kind==='opening'){
-      admin(u);assert(!events.some(x=>x.legs.some(l=>l.branch===branch&&l.account===account)),'Registra la apertura antes de los movimientos de esa cuenta.');
+      admin(u);assert(!events.some(x=>x.legs.some(l=>l.branch===branch&&l.account===account&&(account!=='Bancos'||!d.bankAccount||!l.bankAccount||l.bankAccount===d.bankAccount))),'Registra la apertura antes de los movimientos de esa cuenta.');
       leg.in=amount;leg.category='SALDO INICIAL';
     } else if(d.kind==='transfer'){
-      const target=scope(u,d.target_branch||branch,branches);assert(target,'Selecciona destino.');assert(ACCOUNTS.includes(d.target_account),'Cuenta de destino inválida.');assert(target!==branch||account!==d.target_account,'El origen y destino deben ser diferentes.');
+      const target=scope(u,d.target_branch||branch,branches);assert(target,'Selecciona destino.');assert(ACCOUNTS.includes(d.target_account),'Cuenta de destino inválida.');assert(target!==branch||account!==d.target_account||account==='Bancos'&&d.bankAccount&&d.target_bankAccount&&d.bankAccount!==d.target_bankAccount,'El origen y destino deben ser diferentes.');
       if(target!==branch)admin(u);leg.out=amount;leg.category='TRASPASO';e.legs.push({...leg,branch:target,account:d.target_account,in:amount,out:0});
     } else if(d.kind==='adjustment'){
       admin(u);assert(['income','fixed','variable'].includes(d.flow),'Clasificación inválida.');leg.flow=d.flow;leg.category=text(d.category,'Categoría',100);leg.adjustment=amount*(d.direction==='decrease'?-1:1);
@@ -74,25 +79,33 @@ var Ledger = (() => {
   function report(events,u,filters,branches){
     const branch=scope(u,filters.branch,branches),start=filters.start||'',end=filters.end||'';if(start)date(start);if(end)date(end);assert(!start||!end||start<=end,'Rango de fechas inválido.');
     const visible=branches.filter(b=>!branch||b.id===branch), scoped=effective(events).filter(e=>!end||e.date<=end).map(e=>({...e,legs:e.legs.filter(l=>visible.some(b=>b.id===l.branch))})).filter(e=>e.legs.length);
-    const blank=()=>({opening:0,in:0,out:0,closing:0});const results=visible.map(b=>({branch:b.id,name:b.name,Bancos:blank(),Efectivo:blank(),income:0,fixed:0,variable:0,pending:0,pending_in:0,pending_out:0,guarantees:0,advances:0}));
-    const map=Object.fromEntries(results.map(r=>[r.branch,r]));const outstanding={};const rows=[];
+    const blank=()=>({opening:0,in:0,out:0,closing:0});const bankBlank=()=>({bank1:blank(),bank2:blank(),legacy:blank()});const results=visible.map(b=>({branch:b.id,name:b.name,Bancos:blank(),Efectivo:blank(),income:0,fixed:0,variable:0,pending:0,pending_in:0,pending_out:0,guarantees:0,advances:0,banks:bankBlank(),ownerShare:0,ownerPayable:0,ownerRecoverable:0}));
+    const map=Object.fromEntries(results.map(r=>[r.branch,r]));const outstanding=new Map(),owners=new Map();const rows=[];const overview=filters.view==='overview',totalsOnly=filters.view==='totals',compare=(a,b)=>a.date.localeCompare(b.date)||a.created.localeCompare(b.created);
     for(const e of scoped)for(const l of e.legs){
       const r=map[l.branch],a=r[l.account];const before=start&&e.date<start,net=l.in-l.out;
       if(before||e.kind==='opening'){a.opening+=net;}else{a.in+=l.in;a.out+=l.out;}
-      a.closing+=net;r.guarantees+=l.guarantee||0;r.advances+=l.advance||0;
-      if(l.guarantee){const key=l.branch+'|'+(l.reference||'SIN REFERENCIA');const q=outstanding[key]||(outstanding[key]={branch:l.branch,reference:l.reference||'SIN REFERENCIA',balance:0});q.balance+=l.guarantee;}
+      a.closing+=net;
+      if(l.account==='Bancos'){const b=r.banks[l.bankAccount]||r.banks.legacy;if(before||e.kind==='opening')b.opening+=net;else{b.in+=l.in;b.out+=l.out;}b.closing+=net;}
+      const share=ownerShare(l);if(l.owner&&l.ownerKey&&l.vehicleId&&(share||l.ownerPayout||l.powerBps<10000)){
+        const key=JSON.stringify([l.branch,l.ownerKey,l.vehicleId]);let q=owners.get(key);if(!q){q={branch:l.branch,key:l.ownerKey,owner:l.owner,vehicleId:l.vehicleId,vehicle:l.vehicle,balance:0,earned:0,paid:0,periodIncome:0,periodExpense:0,periodShare:0,periodPaid:0};owners.set(key,q);}
+        q.balance+=share-(l.ownerPayout||0);q.earned+=share;q.paid+=l.ownerPayout||0;
+        if(!before&&e.kind!=='opening'){q.periodShare+=share;q.periodPaid+=l.ownerPayout||0;const op=operating(l);if(l.flow==='income')q.periodIncome+=op;else if(['fixed','variable'].includes(l.flow))q.periodExpense-=op;r.ownerShare+=share;}
+      }
+      r.guarantees+=l.guarantee||0;r.advances+=l.advance||0;
+      if(l.guarantee){const key=l.branch+'|'+(l.reference||'SIN REFERENCIA');let q=outstanding.get(key);if(!q){q={branch:l.branch,reference:l.reference||'SIN REFERENCIA',balance:0,received:0,released:0,customer:l.customer||'',vehicle:l.vehicle||'',lastDate:e.date};outstanding.set(key,q);}q.balance+=l.guarantee;if(l.guarantee>0)q.received+=l.guarantee;else q.released-=l.guarantee;if(e.date>=q.lastDate)q.lastDate=e.date;if(l.customer)q.customer=l.customer;if(l.vehicle)q.vehicle=l.vehicle;}
       if(before||e.kind==='opening')continue;
       if(l.flow==='income')r.income+=net+(l.adjustment||0);
       if(l.flow==='fixed')r.fixed+=-net+(l.adjustment||0);
       if(l.flow==='variable')r.variable+=-net+(l.adjustment||0);
       if(l.flow==='pending'){r.pending++;r.pending_in+=l.in;r.pending_out+=l.out;}
-      rows.push({id:e.id,date:e.date,kind:e.kind,description:e.description,author:e.author,created:e.created,source:e.source||'',reverses:e.reverses||'',...l});
+      if(totalsOnly)continue;const row={id:e.id,date:e.date,kind:e.kind,description:e.description,author:e.author,created:e.created,source:e.source||'',reverses:e.reverses||'',...l,accountLabel:accountLabel(l),ownerShare:share,powerShare:operating(l)-share};if(!overview)rows.push(row);else if(rows.length<6||compare(row,rows[0])>=0){rows.push(row);rows.sort(compare);if(rows.length>6)rows.shift();}
     }
-    const total={Bancos:blank(),Efectivo:blank(),income:0,fixed:0,variable:0,pending:0,pending_in:0,pending_out:0,guarantees:0,advances:0};
-    for(const r of results){r.expenses=r.fixed+r.variable;r.result=r.income-r.expenses;r.total=r.Bancos.closing+r.Efectivo.closing;for(const k of ['income','fixed','variable','pending','pending_in','pending_out','guarantees','advances'])total[k]+=r[k];for(const a of ACCOUNTS)for(const k of Object.keys(total[a]))total[a][k]+=r[a][k];}
-    total.expenses=total.fixed+total.variable;total.result=total.income-total.expenses;total.total=total.Bancos.closing+total.Efectivo.closing;
+    const total={Bancos:blank(),Efectivo:blank(),income:0,fixed:0,variable:0,pending:0,pending_in:0,pending_out:0,guarantees:0,advances:0,banks:bankBlank(),ownerShare:0,ownerPayable:0,ownerRecoverable:0};
+    for(const q of owners.values()){const r=map[q.branch];r.ownerPayable+=Math.max(0,q.balance);r.ownerRecoverable+=Math.max(0,-q.balance);}
+    for(const r of results){r.expenses=r.fixed+r.variable;r.result=r.income-r.expenses;r.powerResult=r.result-r.ownerShare;r.total=r.Bancos.closing+r.Efectivo.closing;for(const k of ['income','fixed','variable','pending','pending_in','pending_out','guarantees','advances','ownerShare','ownerPayable','ownerRecoverable'])total[k]+=r[k];for(const id of Object.keys(BANKS))for(const k of Object.keys(total.banks[id]))total.banks[id][k]+=r.banks[id][k];for(const a of ACCOUNTS)for(const k of Object.keys(total[a]))total[a][k]+=r[a][k];}
+    total.expenses=total.fixed+total.variable;total.result=total.income-total.expenses;total.powerResult=total.result-total.ownerShare;total.total=total.Bancos.closing+total.Efectivo.closing;
     const difference=ACCOUNTS.reduce((s,a)=>s+total[a].closing-total[a].opening-total[a].in+total[a].out,0);
-    return {branch,start,end,total,by_branch:results,rows:rows.sort((a,b)=>a.date.localeCompare(b.date)||a.created.localeCompare(b.created)),outstanding:Object.values(outstanding).filter(q=>q.balance),reconciliation:difference,provisional:total.pending>0};
+    return {branch,start,end,total,by_branch:results,rows:overview?rows:rows.sort(compare),outstanding:[...outstanding.values()].filter(q=>q.balance),guaranteeAccounts:[...outstanding.values()],owners:[...owners.values()],reconciliation:difference,provisional:total.pending>0};
   }
   function validateImport(payload){
     assert(payload&&payload.schema===1&&Array.isArray(payload.records)&&payload.records.length>0&&payload.records.length<=5000,'Archivo de importación inválido.');
@@ -109,6 +122,6 @@ var Ledger = (() => {
     for(const r of payload.records){const dir=r.in?'in':'out';events.push({id:prefix+r.id,kind:'import',date:r.date,description:r.description,author,created:now,source:r.source,legs:[{branch,account:r.account,in:r.in,out:r.out,flow:flow(r.category,dir),category:r.category,reference:r.reference||'',vehicle:r.vehicle||'',guarantee:r.category==='GARANTIA'?r.in-r.out:0,adjustment:0}]});}
     return events;
   }
-  return {ACCOUNTS,CATEGORIES,assert,text,date,month,money,integer,admin,write,scope,flow,effective,build,report,validateImport,importEvents,guaranteeBalance,validateGuarantees};
+  return {ACCOUNTS,BANKS,accountLabel,operating,ownerShare,CATEGORIES,assert,text,date,month,money,integer,admin,write,scope,flow,effective,build,report,validateImport,importEvents,guaranteeBalance,validateGuarantees};
 })();
 if(typeof module!=='undefined')module.exports=Ledger;

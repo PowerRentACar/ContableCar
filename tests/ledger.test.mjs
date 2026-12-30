@@ -1,9 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {runtime,plain} from './helpers.mjs';
+const historyFile=[new URL('../historico_privado/LAT_2026_importacion.json',import.meta.url),new URL('../../DATOS_PRIVADOS_NO_SUBIR/LAT_2026_importacion.json',import.meta.url)].find(p=>fs.existsSync(p))||new URL('../historico_privado/LAT_2026_importacion.json',import.meta.url);
 const stamp='2026-12-01T12:00:00Z';
 function setup(){const r=runtime();r.events=[];r.add=(d,u=r.admin)=>{const e=r.ledger.build(u,{date:'2026-12-01',description:'Prueba',branch:'S01',...d},r.events,r.branches,'id-'+r.events.length,stamp);r.events.push(e);return e;};r.report=(filters={},u=r.admin)=>r.ledger.report(r.events,u,filters,r.branches);return r;}
 test('Cents and date validation reject ambiguous inputs',()=>{const {ledger:L}=runtime();assert.equal(L.money('0.29'),29);assert.equal(L.money('100.01'),10001);for(const v of ['1.999','-1','1e2','1,25','NaN','Infinity'])assert.throws(()=>L.money(v));assert.throws(()=>L.date('2026-02-30'));});
-test('Historical Excel: 774 records and seven exact monthly balances',{skip:!fs.existsSync(new URL('../historico_privado/LAT_2026_importacion.json',import.meta.url))},()=>{
- const r=runtime(),p=JSON.parse(fs.readFileSync(new URL('../historico_privado/LAT_2026_importacion.json',import.meta.url)));
+test('Historical Excel: 774 records and seven exact monthly balances',{skip:!fs.existsSync(historyFile)},()=>{
+ const r=runtime(),p=JSON.parse(fs.readFileSync(historyFile));
  assert.equal(p.records.length,774);r.ledger.validateImport(p);const events=r.ledger.importEvents(p,'S03',r.admin.email,stamp);assert.equal(events.length,776);
  for(const c of p.controls){const end=new Date(Date.UTC(2026,Number(c.month.slice(5)),0)).toISOString().slice(0,10),rep=r.ledger.report(events,r.admin,{start:c.month+'-01',end},r.branches);assert.equal(rep.total.Efectivo.closing,c.Efectivo,c.month+' cash');assert.equal(rep.total.Bancos.closing,c.Bancos,c.month+' bank');assert.equal(rep.total.total,c.total);assert.equal(rep.rows.length,c.count);assert.equal(rep.reconciliation,0);assert.equal(rep.by_branch.length,4);for(const a of r.ledger.ACCOUNTS){assert.equal(rep.total[a].in,c.in[a]||0);assert.equal(rep.total[a].out,c.out[a]||0);}}
  p.records[0].out++;assert.throws(()=>r.ledger.validateImport(p),/no coincide/);

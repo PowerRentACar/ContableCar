@@ -1,3 +1,13 @@
+# Power Rent a Car — Contabilidad V7
+
+**Lee primero [ACTUALIZACION_V7.md](docs/ACTUALIZACION_V7.md)**. Esta versión incluye ingreso/gasto separado, catálogo único, flota con condiciones y reparto, cuentas por pagar a propietarios, dos cuentas bancarias más efectivo, garantías históricas y reportes filtrables. Conserva el libro y las propiedades existentes. Los archivos privados de V6.1 no se incluyen en este paquete público. La guía V7 prevalece sobre instrucciones antiguas.
+
+---
+
+# Actualización V6.1 — Rendimiento
+
+Consulta [ACTUALIZACION_V6_1.md](docs/ACTUALIZACION_V6_1.md) antes de actualizar un sistema existente. No requiere migración de datos.
+
 # Power Rent a Car — Contabilidad V6.0
 
 **Primero lee [ACTUALIZACION_V6.md](docs/ACTUALIZACION_V6.md)**. Incluye migración desde V5, libro diario, filtros, comprobante opcional, importación de flota y optimización. La V6 elimina las demostraciones. Reemplaza Code.gs, Ledger.gs y Operations.gs, conserva las propiedades privadas y la URL `/exec`, y actualiza GitHub Pages. Para instalación nueva copia los seis archivos Apps Script. Los manuales [V5](docs/ACTUALIZACION_V5.md) y [V4](docs/ACTUALIZACION_V4.md) describen los módulos previos; los pasos siguientes son documentación base V3 adaptada.

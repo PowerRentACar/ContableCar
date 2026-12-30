@@ -15,8 +15,8 @@ export async function createCredential(password,confirmation){
   const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
   return {salt,iterations:ITERATIONS,secret:await deriveSecret(password,salt)};
 }
-export async function loginWithPassword(api,email,password){
+export async function loginWithPassword(api,email,password,overview){
   const p=await api('auth/params',{method:'POST',data:{email}});
   if(p.iterations!==ITERATIONS)throw new Error('Actualiza la página para usar la versión actual del acceso.');
-  return api('login',{method:'POST',data:{email,secret:await deriveSecret(password,p.salt)}});
+  return api('login',{method:'POST',data:{email,secret:await deriveSecret(password,p.salt),...(overview?{overview}:{})}});
 }
